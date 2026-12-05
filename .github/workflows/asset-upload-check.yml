@@ -1,0 +1,25 @@
+name: Draft asset upload check
+on:
+  push:
+    branches: [main]
+    paths: [.github/workflows/asset-upload-check.yml]
+permissions:
+  contents: write
+jobs:
+  check:
+    if: github.event.head_commit.message == 'Test draft asset upload'
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Upload and verify a synthetic ZIP
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          printf 'Upload verification only.\n' > check.txt
+          python3 -m zipfile -c upload-check.zip check.txt
+          tag="upload-check-${GITHUB_RUN_ID}"
+          gh release create "$tag" upload-check.zip --repo "$GITHUB_REPOSITORY" --draft --target 3fbeb7e377fe39eccf28e6f39ce671a7dcdfef6b --title "Asset upload check" --notes "Synthetic ZIP. Not an app release."
+          mkdir verified
+          gh release download "$tag" --repo "$GITHUB_REPOSITORY" --pattern upload-check.zip --dir verified
+          cmp upload-check.zip verified/upload-check.zip
